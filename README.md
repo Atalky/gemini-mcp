@@ -46,13 +46,32 @@ String matching is free and can't be talked into agreeing with a wrong answer. A
 
 Every call is appended to `usage_log.jsonl`: time, model, wait, tokens read, thinking tokens, answer tokens, bullets verified, cost and any error. Failed calls are logged too, since availability is part of what a model costs.
 
-To refresh the dashboard data:
+### Results dashboard
+
+`results_dashboard.html` is a single page you open in any browser. It shows totals, where each Gemini call's tokens went, every architecture decision, and the full call log. It needs no server or internet connection.
+
+The page is a snapshot. After new test runs, rebuild it:
 
 ```powershell
 .venv\Scripts\python.exe export_report.py
 ```
 
-This writes `report/calls.json`. The dashboard page is `report/dashboard.html`, and `report/decisions.json` records every architecture choice with its cost effect, trust effect and evidence.
+This reads `usage_log.jsonl` and `report/decisions.json` and fills `report/results_dashboard_template.html` with the data. To change how the dashboard looks, edit the template, not the generated file.
+
+`report/decisions.json` is the decision log: every choice made for cost and trust, what it was chosen over, its cost and trust effects, and the evidence. Add an entry whenever the architecture changes.
+
+### First results (Nov 27, 2026)
+
+| Metric | Value |
+|---|---|
+| Calls that succeeded | 2 of 3. The failure was Perplexity's paid-credits error |
+| Money spent | $0.00 |
+| Average wait | 69 s |
+| Bullets verified | 9 of 10 (90%). The one miss was a false alarm from Markdown bold markers, now fixed |
+| Claude context saved | About 86%: roughly 412 tokens sent to Claude out of 2,854 Gemini read |
+| Gemini thinking tokens | 2,927, for 381 tokens of answer |
+
+These came from small test files, so the context saving is understated. A large log file would save far more.
 
 ## Setup
 
@@ -79,7 +98,7 @@ Fill in `.env` with your keys:
 .venv\Scripts\python.exe smoke_test.py
 ```
 
-This makes one real call to each tool and prints the result or the error.
+This makes real calls to each tool, prints the results or errors, and logs every call to `usage_log.jsonl`. Then run `export_report.py` to update the dashboard.
 
 ## Perplexity: Agent API vs Search API
 
@@ -97,7 +116,7 @@ The Agent API fits this pipeline because it returns a finished summary.
 
 - **Claude can't see what the summary left out.** Quote checking catches invented evidence, not missing points. Before quote checking was added, Gemini described the Perplexity call as using the "Search API" when the code uses the Agent API. Check important claims against the source before acting on them.
 - **Gemini thinks a lot.** In the first logged calls it spent about 8 hidden thinking tokens for every token of answer, and waited 38 to 100 seconds. Lowering its thinking budget is the next experiment.
-- **Perplexity needs paid credits** before `perplexity_research` will work.
+- **Perplexity needs paid credits** before `perplexity_research` will work. Every call so far returned `403: The Agent API requires paid credits`. The key itself is valid: a bad key returns 401.
 
 ## Notes on the libraries
 

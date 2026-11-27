@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gemini-mcp Results</title>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --fg: #16202a;
+  --muted: #5b6672;
+  --line: #e2e6ea;
+  --accent: #0f7b6c;
+  --read: #8aa4bd;
+  --think: #d98c3f;
+  --answer: #0f7b6c;
+  --ok: #1d7a46;
+  --ok-bg: #e5f4ea;
+  --bad: #b3261e;
+  --bad-bg: #fbe9e7;
+  --warn: #8a5a00;
+  --warn-bg: #fdf1d8;
+  --radius: 10px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11161b;
+    --panel: #1a2128;
+    --fg: #e6ebf0;
+    --muted: #9aa6b2;
+    --line: #2a333c;
+    --accent: #4cc3ad;
+    --read: #6f8aa3;
+    --think: #e0a05e;
+    --answer: #4cc3ad;
+    --ok: #6fd39b;
+    --ok-bg: #173325;
+    --bad: #ff8a80;
+    --bad-bg: #3a1d1b;
+    --warn: #f0c46a;
+    --warn-bg: #3a2f17;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 40px 20px 64px; display: flex; flex-direction: column; gap: 40px; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; }
+h2 { margin: 0 0 4px; font-size: 19px; }
+.meta { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.lede { margin: 14px 0 0; font-size: 17px; max-width: 62ch; }
+.lede b { font-variant-numeric: tabular-nums; }
+.section-intro { margin: 0 0 16px; color: var(--muted); max-width: 64ch; }
+.num { font-variant-numeric: tabular-nums; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
+.kpi .label { color: var(--muted); font-size: 13px; }
+.kpi .value { font-size: 30px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi .context { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 18px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.bars { display: flex; flex-direction: column; gap: 18px; }
+.bar-row { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; }
+.bar-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; margin-bottom: 10px; }
+.bar-head .when { font-weight: 600; }
+.bar-head .wait { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--line); }
+.bar span { display: block; height: 100%; }
+.bar-nums { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar-nums b { color: var(--fg); font-weight: 600; }
+
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.filters button { font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.filters button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.card-id { font-size: 13px; color: var(--muted); }
+.card-id b { color: var(--fg); font-family: var(--mono); font-weight: 600; margin-right: 6px; }
+.card h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.card h3 .over { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--muted); }
+.card p { margin: 0; }
+.effects { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; padding-top: 10px; border-top: 1px solid var(--line); }
+.effects dt { color: var(--muted); }
+.effects dd { margin: 0; }
+.evidence { font-size: 13px; color: var(--muted); }
+
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.pill.ok, .pill.adopted { color: var(--ok); background: var(--ok-bg); }
+.pill.bad, .pill.blocked { color: var(--bad); background: var(--bad-bg); }
+.pill.open { color: var(--warn); background: var(--warn-bg); }
+
+.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+td.r, th.r { text-align: right; white-space: nowrap; }
+td.nowrap { white-space: nowrap; }
+.err { display: block; margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--bad); min-width: 26ch; max-width: 40ch; }
+.tool { font-family: var(--mono); font-size: 13px; }
+.sub { display: block; color: var(--muted); font-size: 12px; }
+
+details { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 20px; }
+summary { cursor: pointer; font-weight: 600; }
+details dl { display: grid; grid-template-columns: minmax(150px, max-content) 1fr; gap: 10px 20px; margin: 16px 0 4px; }
+details dt { font-weight: 600; }
+details dd { margin: 0; color: var(--muted); }
+.empty { color: var(--muted); font-style: italic; }
+
+@media (max-width: 560px) {
+  .wrap { padding-top: 24px; gap: 32px; }
+  h1 { font-size: 24px; }
+  details dl { grid-template-columns: 1fr; }
+  details dd { margin-bottom: 8px; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>gemini-mcp Results</h1>
+    <p class="meta" id="meta"></p>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section aria-labelledby="kpi-title">
+    <h2 id="kpi-title" hidden>Totals</h2>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section aria-labelledby="tokens-title">
+    <h2 id="tokens-title">Where each Gemini call's tokens went</h2>
+    <p class="section-intro">Gemini reads the file, thinks privately, then writes an answer. Only the answer reaches Claude, so the green part is all Claude pays to read.</p>
+    <div class="legend">
+      <span><i style="background: var(--read)"></i>Read (the file)</span>
+      <span><i style="background: var(--think)"></i>Thinking (hidden)</span>
+      <span><i style="background: var(--answer)"></i>Answer (sent to Claude)</span>
+    </div>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section aria-labelledby="decisions-title">
+    <h2 id="decisions-title">Architecture decisions</h2>
+    <p class="section-intro">Every choice made to keep the pipeline cheap and trustworthy, with its cost, what it protects and the evidence behind it.</p>
+    <div class="filters" id="filters" role="group" aria-label="Filter decisions by status"></div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section aria-labelledby="calls-title">
+    <h2 id="calls-title">Every logged call</h2>
+    <p class="section-intro">Newest first. Failed calls stay in the log, since a model that's often unavailable costs you time.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>Tool</th>
+            <th>Result</th>
+            <th class="r">Wait</th>
+            <th class="r">Read</th>
+            <th class="r">Thinking</th>
+            <th class="r">Answer</th>
+            <th class="r">Verified</th>
+          </tr>
+        </thead>
+        <tbody id="calls"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details>
+    <summary>What each number means</summary>
+    <dl>
+      <dt>Availability</dt><dd>Share of calls that returned an answer. Overloaded models and missing credits count against it.</dd>
+      <dt>Money spent</dt><dd>Dollars billed. Gemini's free tier is $0. Perplexity bills per call once paid credits are added.</dd>
+      <dt>Wait</dt><dd>Seconds from sending a request to getting the answer back.</dd>
+      <dt>Read tokens</dt><dd>What the cheap model took in: the file plus the question.</dd>
+      <dt>Thinking tokens</dt><dd>Hidden reasoning before the answer. Billed like answer tokens on paid tiers, and a big part of the wait.</dd>
+      <dt>Answer tokens</dt><dd>The summary the model wrote. This is all Claude ever sees.</dd>
+      <dt>Bullets verified</dt><dd>Share of Gemini's bullets whose quote was found word for word in the file by plain string matching. It shows the evidence exists, not that every claim drawn from it is right.</dd>
+      <dt>Claude context saved</dt><dd>1 minus the tokens sent to Claude divided by the tokens Gemini read. Tokens sent are estimated as returned characters divided by 4. Small test files understate the saving.</dd>
+    </dl>
+  </details>
+</main>
+
+<script type="application/json" id="report-data">{"generated_at": "2026-11-27T18:15:11.121796+00:00", "calls": [{"timestamp": "2026-11-27T17:57:37.956451+00:00", "tool": "gemini_summarize", "model": "gemini-3.5-flash", "ok": true, "latency_s": 37.93, "input_tokens": 1745, "output_tokens": 101, "thinking_tokens": 1058, "returned_chars": 479, "bullets": 2, "verified_bullets": 2, "sourced_bullets": null, "cost_usd": 0.0, "error": null}, {"timestamp": "2026-11-27T17:59:18.109262+00:00", "tool": "gemini_summarize", "model": "gemini-3.5-flash", "ok": true, "latency_s": 100.15, "input_tokens": 1109, "output_tokens": 280, "thinking_tokens": 1869, "returned_chars": 1169, "bullets": 8, "verified_bullets": 7, "sourced_bullets": null, "cost_usd": 0.0, "error": null}, {"timestamp": "2026-11-27T17:59:18.403175+00:00", "tool": "perplexity_research", "model": "effort=low", "ok": false, "latency_s": 0.29, "input_tokens": null, "output_tokens": null, "thinking_tokens": null, "returned_chars": null, "bullets": null, "verified_bullets": null, "sourced_bullets": null, "cost_usd": null, "error": "PermissionDeniedError: Error code: 403 - {'error': {'message': 'The Agent API requires paid credits. Sign-up credits and Perplexity Pro or Max "}], "decisions": [{"id": "D1", "area": "Language", "chose": "Python", "over": "TypeScript", "why": "The official MCP and Gemini SDKs are simple in Python, and it reads closest to plain English for a first build.", "cost_effect": "None", "trust_effect": "None", "evidence": "Both SDKs installed and ran on the first try.", "status": "Adopted"}, {"id": "D2", "area": "Server", "chose": "Own two-tool server", "over": "Third-party gemini-mcp with 37 tools", "why": "Every tool's definition is sent to Claude on every message. Two tools cost far less than 37, and our own code is the only code that touches the API keys.", "cost_effect": "Fewer Claude tokens on every message", "trust_effect": "All code that handles keys is ours and readable", "evidence": "server.py is about 170 lines with 2 tools.", "status": "Adopted"}, {"id": "D3", "area": "Gemini model", "chose": "gemini-3.5-flash", "over": "gemini-2.5-flash, 3.7-flash, 3.8-flash", "why": "2.5 Flash is closed to new keys. 3.7 and 3.8 returned 503 overload errors on every try. 3.5 Flash answered at once and is on the free tier.", "cost_effect": "$0 on the free tier", "trust_effect": "Full model rather than Lite, for better understanding", "evidence": "Smoke tests: 404 on 2.5, 503 on 3.7 and 3.8, success on 3.5.", "status": "Adopted"}, {"id": "D4", "area": "Perplexity API", "chose": "Agent API with the web_search tool", "over": "Search API", "why": "The Agent API returns a finished summary with sources. The Search API returns raw links that Claude would have to read itself.", "cost_effect": "Costs more per call, saves Claude tokens", "trust_effect": "Each bullet must cite a source URL", "evidence": "Docs comparison. Calls fail with 403 until paid credits are added.", "status": "Blocked"}, {"id": "D5", "area": "Perplexity effort", "chose": "effort=low", "over": "fast, medium and higher", "why": "Cheapest level that still does multi-step research. fast is cheaper but shallower.", "cost_effect": "Lowest cost with real research", "trust_effect": "Multi-step search can cross-check sources", "evidence": "Perplexity effort docs.", "status": "Blocked"}, {"id": "D6", "area": "Search depth", "chose": "10 results", "over": "5 results", "why": "Perplexity's own default. Enough independent sources to cross-check a claim. Past 10, results are mostly repeats.", "cost_effect": "Search fee is per call, so only reading tokens rise", "trust_effect": "More sources to compare per claim", "evidence": "Perplexity Search API default.", "status": "Blocked"}, {"id": "D7", "area": "Output size", "chose": "Dense bulleted summaries", "over": "Free-form answers", "why": "Whatever a tool returns, Claude pays to read. Short bullets keep that small.", "cost_effect": "Fewer Claude tokens per call", "trust_effect": "One claim per bullet makes each one checkable", "evidence": "Gemini returned 479 and 1,169 characters in testing.", "status": "Adopted"}, {"id": "D8", "area": "Verification", "chose": "Models quote their evidence; code checks the quotes", "over": "A second model double-checking the first", "why": "String matching is free, instant and can't be talked into agreeing with a wrong answer. A second model doubles the cost and still trusts an AI's judgment.", "cost_effect": "$0, no extra API calls", "trust_effect": "Made-up quotes are flagged [UNVERIFIED]", "evidence": "Flagged 1 of 8 bullets. It was a false alarm from Markdown bold markers, so the check now ignores them.", "status": "Adopted"}, {"id": "D9", "area": "Tracking", "chose": "Log every call to usage_log.jsonl", "over": "No tracking", "why": "Choices about cost and trust need evidence. Each call records time, tokens, cost, errors and verification.", "cost_effect": "None", "trust_effect": "Claims about the pipeline can be checked against real calls", "evidence": "This dashboard.", "status": "Adopted"}, {"id": "D10", "area": "Gemini thinking", "chose": "Test a lower thinking budget", "over": "Default thinking", "why": "Gemini spent 1,058 and 1,869 hidden thinking tokens on answers of 101 and 280 tokens, and took 38 to 100 seconds. Summarizing may not need that much reasoning.", "cost_effect": "Could cut paid-tier cost and wait time", "trust_effect": "Unknown. Compare verified rates before and after", "evidence": "First two logged Gemini calls.", "status": "Open"}]}</script>
+<script>
+(function () {
+  const data = JSON.parse(document.getElementById('report-data').textContent);
+  const calls = data.calls;
+  const decisions = data.decisions;
+
+  const int = new Intl.NumberFormat('en-US');
+  const pct = (v) => (v == null ? '—' : Math.round(v * 100) + '%');
+  const usd = (v) => '$' + v.toFixed(2);
+  const secs = (v) => (v == null ? '—' : Math.round(v) + ' s');
+  const n = (v) => Number(v) || 0;
+  const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const sum = (rows, f) => rows.reduce((t, r) => t + n(r[f]), 0);
+
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'class') node.className = v;
+      else if (k === 'style') node.style.cssText = v;
+      else node.setAttribute(k, v);
+    }
+    for (const c of children) node.append(c instanceof Node ? c : document.createTextNode(c == null ? '—' : String(c)));
+    return node;
+  }
+
+  const ok = calls.filter((c) => c.ok === true);
+  const gemini = ok.filter((c) => c.tool === 'gemini_summarize');
+  const bullets = sum(gemini, 'bullets');
+  const verified = sum(gemini, 'verified_bullets');
+  const read = sum(gemini, 'input_tokens');
+  const toClaude = Math.round(sum(gemini, 'returned_chars') / 4);
+  const thinking = sum(gemini, 'thinking_tokens');
+  const answer = sum(gemini, 'output_tokens');
+  const saved = read ? 1 - toClaude / read : null;
+  const availability = calls.length ? ok.length / calls.length : null;
+  const avgWait = ok.length ? sum(ok, 'latency_s') / ok.length : null;
+  const spend = sum(calls, 'cost_usd');
+
+  document.getElementById('meta').textContent =
+    `Generated ${new Date(data.generated_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} from ${calls.length} logged calls`;
+
+  const lede = document.getElementById('lede');
+  if (!calls.length) {
+    lede.textContent = 'No calls logged yet. Run smoke_test.py, then export_report.py.';
+  } else {
+    lede.append(
+      el('b', {}, `${ok.length} of ${calls.length}`), ' calls succeeded for ', el('b', {}, usd(spend)), '. ',
+      'Gemini backed ', el('b', {}, pct(bullets ? verified / bullets : null)), ' of its bullets with quotes found in the file, and Claude read about ',
+      el('b', {}, pct(saved)), ' fewer tokens than Gemini did.'
+    );
+  }
+
+  const kpis = [
+    ['Calls that succeeded', `${ok.length} of ${calls.length}`, `${pct(availability)} availability`],
+    ['Money spent', usd(spend), 'Across all logged calls'],
+    ['Average wait', secs(avgWait), 'Per successful call'],
+    ['Bullets verified', pct(bullets ? verified / bullets : null), `${verified} of ${bullets} quotes found in the file`],
+    ['Claude context saved', pct(saved), `About ${int.format(toClaude)} of ${int.format(read)} tokens sent on`],
+    ['Gemini thinking tokens', int.format(thinking), `For ${int.format(answer)} tokens of answer`],
+  ];
+  const kpiBox = document.getElementById('kpis');
+  kpis.forEach(([label, value, context]) => {
+    kpiBox.append(el('div', { class: 'kpi' }, el('div', { class: 'label' }, label), el('div', { class: 'value' }, value), el('div', { class: 'context' }, context)));
+  });
+
+  const bars = document.getElementById('bars');
+  if (!gemini.length) bars.append(el('p', { class: 'empty' }, 'No successful Gemini calls logged yet.'));
+  gemini.slice().reverse().forEach((c) => {
+    const parts = [['read', n(c.input_tokens)], ['think', n(c.thinking_tokens)], ['answer', n(c.output_tokens)]];
+    const total = parts.reduce((t, [, v]) => t + v, 0) || 1;
+    const bar = el('div', { class: 'bar', role: 'img', 'aria-label': `Read ${c.input_tokens}, thinking ${c.thinking_tokens}, answer ${c.output_tokens} tokens` });
+    parts.forEach(([key, v]) => bar.append(el('span', { style: `width:${(v / total) * 100}%;background:var(--${key})` })));
+    bars.append(el('div', { class: 'bar-row' },
+      el('div', { class: 'bar-head' }, el('span', { class: 'when' }, when(c.timestamp)), el('span', { class: 'wait' }, `${secs(c.latency_s)} wait · ${c.verified_bullets} of ${c.bullets} bullets verified`)),
+      bar,
+      el('div', { class: 'bar-nums' },
+        el('span', {}, 'Read ', el('b', {}, int.format(n(c.input_tokens)))),
+        el('span', {}, 'Thinking ', el('b', {}, int.format(n(c.thinking_tokens)))),
+        el('span', {}, 'Answer ', el('b', {}, int.format(n(c.output_tokens)))))
+    ));
+  });
+
+  const statuses = ['All', 'Adopted', 'Open', 'Blocked'];
+  const filters = document.getElementById('filters');
+  const cards = document.getElementById('cards');
+  let current = 'All';
+
+  function renderCards() {
+    cards.replaceChildren();
+    decisions.filter((d) => current === 'All' || d.status === current).forEach((d) => {
+      cards.append(el('article', { class: 'card' },
+        el('div', { class: 'card-top' },
+          el('span', { class: 'card-id' }, el('b', {}, d.id), d.area),
+          el('span', { class: 'pill ' + String(d.status).toLowerCase() }, d.status)),
+        el('h3', {}, d.chose, el('span', { class: 'over' }, 'over ' + d.over)),
+        el('p', {}, d.why),
+        el('dl', { class: 'effects' }, el('dt', {}, 'Cost'), el('dd', {}, d.cost_effect), el('dt', {}, 'Trust'), el('dd', {}, d.trust_effect)),
+        el('p', { class: 'evidence' }, 'Evidence: ' + d.evidence)
+      ));
+    });
+  }
+
+  statuses.forEach((s) => {
+    const count = s === 'All' ? decisions.length : decisions.filter((d) => d.status === s).length;
+    const btn = el('button', { type: 'button', 'aria-pressed': String(s === current) }, `${s} (${count})`);
+    btn.addEventListener('click', () => {
+      current = s;
+      filters.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      renderCards();
+    });
+    filters.append(btn);
+  });
+  renderCards();
+
+  function readableError(raw) {
+    const code = raw.match(/\b(\d{3})\b/);
+    const message = raw.match(/'message': '([^']+)/);
+    const text = message ? message[1] : raw.split(': ').slice(1).join(': ') || raw;
+    return (code ? code[1] + ': ' : '') + text.trim() + (raw.length >= 120 && message ? '…' : '');
+  }
+
+  const body = document.getElementById('calls');
+  calls.slice().reverse().forEach((c) => {
+    const result = el('td', {}, el('span', { class: 'pill ' + (c.ok ? 'ok' : 'bad') }, c.ok ? 'OK' : 'Failed'));
+    if (c.error) result.append(el('span', { class: 'err', title: c.error }, readableError(c.error)));
+    const num = (v) => (v == null ? '—' : int.format(v));
+    body.append(el('tr', {},
+      el('td', { class: 'nowrap' }, when(c.timestamp)),
+      el('td', {}, el('span', { class: 'tool' }, c.tool), el('span', { class: 'sub' }, c.model)),
+      result,
+      el('td', { class: 'r' }, c.latency_s == null ? '—' : c.latency_s.toFixed(1) + ' s'),
+      el('td', { class: 'r' }, num(c.input_tokens)),
+      el('td', { class: 'r' }, num(c.thinking_tokens)),
+      el('td', { class: 'r' }, num(c.output_tokens)),
+      el('td', { class: 'r' }, c.bullets == null ? '—' : `${c.verified_bullets} / ${c.bullets}`)
+    ));
+  });
+})();
+</script>
+</body>
+</html>
