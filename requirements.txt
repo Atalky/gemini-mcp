@@ -1,0 +1,4 @@
+mcp>=2
+google-genai
+perplexityai
+python-dotenv
