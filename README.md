@@ -33,6 +33,27 @@ The tools are independent. Claude picks one based on the question: Gemini for "w
 - **10 search results**: Perplexity's own default. Enough sources to cross-check claims without paying to read pages that rarely add anything.
 - **"Dense bulleted summary" instructions**: short answers keep Claude's context small, which is the point of the whole project.
 
+## Verification without a second model
+
+Each model has to show its evidence, and plain code checks it. No extra API calls are made.
+
+- **Gemini** ends every bullet with a word-for-word quote from the file, like `<quote>exact text</quote>`. `server.py` searches the file for each quote. A bullet whose quote isn't found gets marked `[UNVERIFIED]`, and the result ends with a line like `Verified 7/8 bullets against the file.`
+- **Perplexity** ends every bullet with its source URL. The result reports how many bullets cite one.
+
+String matching is free and can't be talked into agreeing with a wrong answer. Asking a second model to check the first would double the cost and still rely on an AI's judgment. The check proves the quoted evidence exists. It doesn't prove the claim drawn from it is right.
+
+## Cost and quality tracking
+
+Every call is appended to `usage_log.jsonl`: time, model, wait, tokens read, thinking tokens, answer tokens, bullets verified, cost and any error. Failed calls are logged too, since availability is part of what a model costs.
+
+To refresh the dashboard data:
+
+```powershell
+.venv\Scripts\python.exe export_report.py
+```
+
+This writes `report/calls.json`. The dashboard page is `report/dashboard.html`, and `report/decisions.json` records every architecture choice with its cost effect, trust effect and evidence.
+
 ## Setup
 
 Requires Python 3.10+.
@@ -74,7 +95,8 @@ The Agent API fits this pipeline because it returns a finished summary.
 
 ## Known limits
 
-- **Claude can't see what the summary left out.** A summary can be confident and still wrong. During testing, Gemini described the Perplexity call as using the "Search API" when the code uses the Agent API. Check important claims against the source before acting on them.
+- **Claude can't see what the summary left out.** Quote checking catches invented evidence, not missing points. Before quote checking was added, Gemini described the Perplexity call as using the "Search API" when the code uses the Agent API. Check important claims against the source before acting on them.
+- **Gemini thinks a lot.** In the first logged calls it spent about 8 hidden thinking tokens for every token of answer, and waited 38 to 100 seconds. Lowering its thinking budget is the next experiment.
 - **Perplexity needs paid credits** before `perplexity_research` will work.
 
 ## Notes on the libraries
