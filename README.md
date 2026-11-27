@@ -80,6 +80,16 @@ This reads `usage_log.jsonl` and `report/decisions.json` and fills `report/resul
 
 These came from small test files, so the context saving is understated. A large log file would save far more.
 
+### After switching to the Search API and minimal thinking
+
+| Test | Wait | Verified | Results | Cost |
+|---|---|---|---|---|
+| Ableton sidechain effects (default thinking) | 362 s | 4/4 | 20 unique | $0.01 |
+| Ableton sidechain effects (minimal thinking) | 47 s | 5/5 | 17 unique, 3 repeats skipped | $0.01 |
+| Junior ML jobs in AI safety | 40 s | 10/10 | 20 unique | $0.01 |
+
+The job search found 10 openings with application links. On its own, Gemini wrote follow-up searches targeting job boards such as Greenhouse and Lever. It also showed the limit of quote checking: one bullet called a role "junior" while its quote didn't say so. The check proves each quote is real, not that every word around it is. Job listings also go out of date, so confirm on the company's site before applying.
+
 ## Setup
 
 Requires Python 3.10+.
@@ -98,6 +108,17 @@ Fill in `.env` with your keys:
 - `PERPLEXITY_API_KEY`: from the [Perplexity console](https://console.perplexity.ai). The Search API used here works with sign-up credits.
 
 `.env` is gitignored, so keys never get committed.
+
+## Use it with Claude Code
+
+Register the server once, and every new Claude Code session can call both tools:
+
+```powershell
+claude mcp add --scope user gemini-mcp -- C:\path\to\gemini-mcp\.venv\Scripts\python.exe C:\path\to\gemini-mcp\server.py
+claude mcp list
+```
+
+`claude mcp list` should show `gemini-mcp ... ✔ Connected`. `--scope user` makes the tools available in every project. Tools load when a session starts, so open a new session after registering. Every call made from a real session is logged too.
 
 ## Testing
 
@@ -132,6 +153,28 @@ The project started on the Agent API, but every call returned `403: The Agent AP
 - **Claude can't see what the summary left out.** Quote checking catches invented evidence, not missing points. Before quote checking was added, Gemini described the Perplexity call as using the "Search API" when the code uses the Agent API. Check important claims against the source before acting on them.
 - **Snippets, not whole pages.** Web research summarizes the excerpts Perplexity returns, which suits facts better than deep reading.
 - **Thinking results come from one run per level.** Latency also depends on how busy Google's servers are, so rerun `thinking_experiment.py` before relying on the exact numbers.
+
+## Code map
+
+`server.py`, top to bottom:
+
+| Part | What it's for |
+|---|---|
+| Imports and setup | Load keys from `.env`, create the MCP server and the Gemini client |
+| Settings (`GEMINI_MODEL`, `SEARCH_MAX_RESULTS`, ...) | Every tunable choice in one place |
+| `log_call` | Appends one JSON line per call to `usage_log.jsonl` |
+| `normalize`, `verify_bullets` | The quote check: plain string matching, no AI |
+| `ask_gemini` | One Gemini call, returning the answer plus token counts |
+| `gemini_summarize` | Tool 1: a local file becomes a verified summary |
+| `search_web`, `follow_up_queries` | Calls Perplexity's Search API, and asks Gemini what's still missing |
+| `perplexity_research` | Tool 2: the two-round search loop, summary and quote check |
+| `mcp.run()` | Starts listening for Claude over stdin/stdout |
+
+Helper scripts:
+
+- `smoke_test.py`: real calls to each tool
+- `thinking_experiment.py`: compares Gemini thinking levels on the same task
+- `export_report.py`: rebuilds `results_dashboard.html` from the log
 
 ## Notes on the libraries
 
