@@ -40,8 +40,8 @@
     "why": "The Agent API returns a finished summary with sources. The Search API returns raw links that Claude would have to read itself.",
     "cost_effect": "Costs more per call, saves Claude tokens",
     "trust_effect": "Each bullet must cite a source URL",
-    "evidence": "Docs comparison. Calls fail with 403 until paid credits are added.",
-    "status": "Blocked"
+    "evidence": "Every call returned 403: the Agent API needs paid credits, and sign-up credits don't count. Replaced by D11.",
+    "status": "Replaced"
   },
   {
     "id": "D5",
@@ -51,8 +51,8 @@
     "why": "Cheapest level that still does multi-step research. fast is cheaper but shallower.",
     "cost_effect": "Lowest cost with real research",
     "trust_effect": "Multi-step search can cross-check sources",
-    "evidence": "Perplexity effort docs.",
-    "status": "Blocked"
+    "evidence": "Perplexity effort docs. Only applies to the Agent API, which D11 replaced.",
+    "status": "Replaced"
   },
   {
     "id": "D6",
@@ -62,8 +62,8 @@
     "why": "Perplexity's own default. Enough independent sources to cross-check a claim. Past 10, results are mostly repeats.",
     "cost_effect": "Search fee is per call, so only reading tokens rise",
     "trust_effect": "More sources to compare per claim",
-    "evidence": "Perplexity Search API default.",
-    "status": "Blocked"
+    "evidence": "Perplexity Search API default. Used for every search round.",
+    "status": "Adopted"
   },
   {
     "id": "D7",
@@ -101,12 +101,34 @@
   {
     "id": "D10",
     "area": "Gemini thinking",
-    "chose": "Test a lower thinking budget",
-    "over": "Default thinking",
-    "why": "Gemini spent 1,058 and 1,869 hidden thinking tokens on answers of 101 and 280 tokens, and took 38 to 100 seconds. Summarizing may not need that much reasoning.",
-    "cost_effect": "Could cut paid-tier cost and wait time",
-    "trust_effect": "Unknown. Compare verified rates before and after",
-    "evidence": "First two logged Gemini calls.",
-    "status": "Open"
+    "chose": "Minimal thinking",
+    "over": "Default and low thinking",
+    "why": "Gemini spent up to 1,869 hidden thinking tokens on short answers and took up to 100 seconds. On the same README question, minimal took 17 s with 0 thinking tokens, low took 70 s, and the default took 100 s.",
+    "cost_effect": "About 6x faster, and no thinking tokens to pay for on a paid tier",
+    "trust_effect": "Same verified rate (8/9 vs 7/8), and the quote check still flags anything unsupported",
+    "evidence": "thinking_experiment.py, one run per level. Web research dropped from 362 s to 47 s.",
+    "status": "Adopted"
+  },
+  {
+    "id": "D11",
+    "area": "Web research",
+    "chose": "Perplexity Search API for finding, Gemini for summarizing",
+    "over": "Perplexity Agent API",
+    "why": "The Search API works with sign-up credits, and Gemini's free tier writes the summary. Quotes are checked against the exact snippet each bullet cites, and URLs come from Perplexity's results, so the model can't invent a link.",
+    "cost_effect": "$0.005 per search request; Gemini is free",
+    "trust_effect": "Web claims get the same quote check as files, which the Agent API couldn't offer",
+    "evidence": "Search API returned 200 with sign-up credits. First research calls verified 4/4 and 5/5 bullets.",
+    "status": "Adopted"
+  },
+  {
+    "id": "D12",
+    "area": "Search depth",
+    "chose": "Two search rounds with repeat filtering",
+    "over": "A single search",
+    "why": "After the first search, Gemini lists up to 3 follow-up queries for what's still missing. Results already seen are dropped, so each round only adds new sources, and the loop stops early when nothing new turns up.",
+    "cost_effect": "2 requests ($0.01) per research call, since follow-up queries share one request",
+    "trust_effect": "More independent sources behind each claim",
+    "evidence": "Research calls found 20 and 17 unique results, skipping 0 and 3 repeats.",
+    "status": "Adopted"
   }
 ]

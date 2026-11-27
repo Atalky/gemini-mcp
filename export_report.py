@@ -14,7 +14,8 @@ FIELDS = [
     "timestamp", "tool", "model", "ok", "latency_s",
     "input_tokens", "output_tokens", "thinking_tokens",
     "returned_chars", "bullets", "verified_bullets", "sourced_bullets",
-    "cost_usd", "error",
+    "cost_usd", "error", "thinking_level",
+    "rounds", "search_requests", "unique_results", "duplicates_skipped",
 ]
 
 rows = []

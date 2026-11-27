@@ -94,6 +94,7 @@ h2 { margin: 0 0 4px; font-size: 19px; }
 .pill.ok, .pill.adopted { color: var(--ok); background: var(--ok-bg); }
 .pill.bad, .pill.blocked { color: var(--bad); background: var(--bad-bg); }
 .pill.open { color: var(--warn); background: var(--warn-bg); }
+.pill.replaced { color: var(--muted); background: var(--line); }
 
 .table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -135,10 +136,10 @@ details dd { margin: 0; color: var(--muted); }
   </section>
 
   <section aria-labelledby="tokens-title">
-    <h2 id="tokens-title">Where each Gemini call's tokens went</h2>
-    <p class="section-intro">Gemini reads the file, thinks privately, then writes an answer. Only the answer reaches Claude, so the green part is all Claude pays to read.</p>
+    <h2 id="tokens-title">Where each call's tokens went</h2>
+    <p class="section-intro">Gemini reads the file or search results, thinks privately, then writes an answer. Only the answer reaches Claude, so the green part is all Claude pays to read. Turning thinking down to minimal removed the orange almost entirely.</p>
     <div class="legend">
-      <span><i style="background: var(--read)"></i>Read (the file)</span>
+      <span><i style="background: var(--read)"></i>Read (file or search results)</span>
       <span><i style="background: var(--think)"></i>Thinking (hidden)</span>
       <span><i style="background: var(--answer)"></i>Answer (sent to Claude)</span>
     </div>
@@ -178,7 +179,8 @@ details dd { margin: 0; color: var(--muted); }
     <summary>What each number means</summary>
     <dl>
       <dt>Availability</dt><dd>Share of calls that returned an answer. Overloaded models and missing credits count against it.</dd>
-      <dt>Money spent</dt><dd>Dollars billed. Gemini's free tier is $0. Perplexity bills per call once paid credits are added.</dd>
+      <dt>Money spent</dt><dd>Dollars billed. Gemini's free tier is $0. Perplexity's Search API costs $0.005 per search request, and up to 5 queries in one request count once.</dd>
+      <dt>Repeats skipped</dt><dd>Search results already found in an earlier round. They are dropped, so each round only adds new sources.</dd>
       <dt>Wait</dt><dd>Seconds from sending a request to getting the answer back.</dd>
       <dt>Read tokens</dt><dd>What the cheap model took in: the file plus the question.</dd>
       <dt>Thinking tokens</dt><dd>Hidden reasoning before the answer. Billed like answer tokens on paid tiers, and a big part of the wait.</dd>
@@ -216,7 +218,7 @@ details dd { margin: 0; color: var(--muted); }
   }
 
   const ok = calls.filter((c) => c.ok === true);
-  const gemini = ok.filter((c) => c.tool === 'gemini_summarize');
+  const gemini = ok.filter((c) => c.input_tokens != null);
   const bullets = sum(gemini, 'bullets');
   const verified = sum(gemini, 'verified_bullets');
   const read = sum(gemini, 'input_tokens');
@@ -237,7 +239,7 @@ details dd { margin: 0; color: var(--muted); }
   } else {
     lede.append(
       el('b', {}, `${ok.length} of ${calls.length}`), ' calls succeeded for ', el('b', {}, usd(spend)), '. ',
-      'Gemini backed ', el('b', {}, pct(bullets ? verified / bullets : null)), ' of its bullets with quotes found in the file, and Claude read about ',
+      'Gemini backed ', el('b', {}, pct(bullets ? verified / bullets : null)), ' of its bullets with quotes found in their source, and Claude read about ',
       el('b', {}, pct(saved)), ' fewer tokens than Gemini did.'
     );
   }
@@ -246,9 +248,9 @@ details dd { margin: 0; color: var(--muted); }
     ['Calls that succeeded', `${ok.length} of ${calls.length}`, `${pct(availability)} availability`],
     ['Money spent', usd(spend), 'Across all logged calls'],
     ['Average wait', secs(avgWait), 'Per successful call'],
-    ['Bullets verified', pct(bullets ? verified / bullets : null), `${verified} of ${bullets} quotes found in the file`],
+    ['Bullets verified', pct(bullets ? verified / bullets : null), `${verified} of ${bullets} quotes found in their source`],
     ['Claude context saved', pct(saved), `About ${int.format(toClaude)} of ${int.format(read)} tokens sent on`],
-    ['Gemini thinking tokens', int.format(thinking), `For ${int.format(answer)} tokens of answer`],
+    ['Gemini thinking tokens', int.format(thinking), `For ${int.format(answer)} tokens of answer, all calls`],
   ];
   const kpiBox = document.getElementById('kpis');
   kpis.forEach(([label, value, context]) => {
@@ -263,7 +265,9 @@ details dd { margin: 0; color: var(--muted); }
     const bar = el('div', { class: 'bar', role: 'img', 'aria-label': `Read ${c.input_tokens}, thinking ${c.thinking_tokens}, answer ${c.output_tokens} tokens` });
     parts.forEach(([key, v]) => bar.append(el('span', { style: `width:${(v / total) * 100}%;background:var(--${key})` })));
     bars.append(el('div', { class: 'bar-row' },
-      el('div', { class: 'bar-head' }, el('span', { class: 'when' }, when(c.timestamp)), el('span', { class: 'wait' }, `${secs(c.latency_s)} wait · ${c.verified_bullets} of ${c.bullets} bullets verified`)),
+      el('div', { class: 'bar-head' },
+        el('span', {}, el('span', { class: 'when' }, when(c.timestamp)), el('span', { class: 'sub' }, `${c.tool === 'perplexity_research' ? 'Web research' : 'File summary'} · thinking ${(c.thinking_level || 'default').toLowerCase()}`)),
+        el('span', { class: 'wait' }, `${secs(c.latency_s)} wait · ${c.verified_bullets} of ${c.bullets} bullets verified`)),
       bar,
       el('div', { class: 'bar-nums' },
         el('span', {}, 'Read ', el('b', {}, int.format(n(c.input_tokens)))),
@@ -272,7 +276,8 @@ details dd { margin: 0; color: var(--muted); }
     ));
   });
 
-  const statuses = ['All', 'Adopted', 'Open', 'Blocked'];
+  const statuses = ['All', 'Adopted', 'Open', 'Blocked', 'Replaced'].filter(
+    (s) => s === 'All' || decisions.some((d) => d.status === s));
   const filters = document.getElementById('filters');
   const cards = document.getElementById('cards');
   let current = 'All';
@@ -318,7 +323,9 @@ details dd { margin: 0; color: var(--muted); }
     const num = (v) => (v == null ? '—' : int.format(v));
     body.append(el('tr', {},
       el('td', { class: 'nowrap' }, when(c.timestamp)),
-      el('td', {}, el('span', { class: 'tool' }, c.tool), el('span', { class: 'sub' }, c.model)),
+      el('td', {}, el('span', { class: 'tool' }, c.tool),
+        el('span', { class: 'sub' }, c.model + (c.thinking_level ? ` · thinking ${c.thinking_level.toLowerCase()}` : '')),
+        c.unique_results != null ? el('span', { class: 'sub' }, `${c.unique_results} results from ${c.search_requests} searches, ${c.duplicates_skipped} repeats skipped`) : ''),
       result,
       el('td', { class: 'r' }, c.latency_s == null ? '—' : c.latency_s.toFixed(1) + ' s'),
       el('td', { class: 'r' }, num(c.input_tokens)),
